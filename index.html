@@ -80,7 +80,11 @@ svg.ic{display:block;width:100%;height:100%}
 #cin::placeholder{color:var(--muted)}
 #csend{font:inherit;font-size:2rem;font-weight:600;color:#06383c;background:var(--accent);border:0;border-radius:1.6rem;padding:0 2.3rem;cursor:pointer}
 #csend:disabled{opacity:.5}
-body.typing #claude{position:fixed;left:0;top:0;right:0;bottom:0;z-index:5;border-radius:0}
+/* při psaní jen nad klávesnicí (ta stránku nezmenší, jen ji zakryje) */
+body.typing #claude{position:fixed;left:0;top:0;right:0;height:var(--th,52vh);z-index:5;border-radius:0 0 2rem 2rem;box-shadow:0 0 0 200rem rgba(0,0,0,.55)}
+#cdone{display:none}
+body.typing #cdone{display:block}
+body.typing #cnew{display:none}
 
 /* dlaždice aplikací (Claude, Google Home) */
 #side{grid-area:side;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2rem;min-width:0;min-height:0}
@@ -195,7 +199,7 @@ body.noclaude{grid-template-areas:"clock claude" "mail claude" "mail claude"}
 </section>
 
 <section id="claude" class="card">
-  <div class="ph"><b>Claude</b><button class="mini" id="cnew" type="button">Nový rozhovor</button></div>
+  <div class="ph"><b>Claude</b><button class="mini" id="cnew" type="button">Nový rozhovor</button><button class="mini" id="cdone" type="button">Hotovo</button></div>
   <div id="clog"></div>
   <form id="cform"><input id="cin" maxlength="2000" autocomplete="off" placeholder="Napiš Claude…" aria-label="Zpráva pro Claude"><button id="csend" type="submit">Odeslat</button></form>
 </section>
@@ -393,14 +397,23 @@ function initClaude(){
   $("cform").addEventListener("submit", function(e){
     e.preventDefault(); var v = $("cin").value.trim();
     if (asking || !v) return;
-    $("cin").value = ""; ask(v);
+    $("cin").value = ""; $("cin").blur(); ask(v);
   });
   $("cnew").addEventListener("click", function(){
     if (asking) return;
     most("/api/claude/nova", {}).then(function(j){ emptyLog(j.ok ? "Zeptej se na cokoli." : j.chyba); });
   });
-  $("cin").addEventListener("focus", function(){ document.body.classList.add("typing"); });
+  $("cdone").addEventListener("click", function(){ $("cin").blur(); });
+  $("cin").addEventListener("focus", function(){ document.body.classList.add("typing"); typingHeight(); $("clog").scrollTop = $("clog").scrollHeight; });
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", typingHeight);
   $("cin").addEventListener("blur", function(){ setTimeout(function(){ if (document.activeElement !== $("cin")) document.body.classList.remove("typing"); fit(); }, 250); });
+}
+/* když klávesnice okno zmenší, vezmi viditelnou výšku, jinak horní polovinu */
+var fullH = window.innerHeight;
+function typingHeight(){
+  if (!document.body.classList.contains("typing")) { fullH = window.innerHeight; return; }
+  var v = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  document.documentElement.style.setProperty("--th", (v < fullH * 0.85 ? v : fullH * 0.52) + "px");
 }
 /* velikost písma podle displeje, ne podle místa nad klávesnicí */
 function fit(){
