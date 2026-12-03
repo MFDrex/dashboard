@@ -14,7 +14,7 @@
     ?noc=22-6                               od kolika do kolika ztlumit (hodiny)
     &aplikace=svetla                        dlaždice (svetla, home; prázdné = žádné)
     &api=http://127.0.0.1:8080              adresa REST API FreeKiosku
-    &svetla=http://127.0.0.1:8099           adresa pomocníka pro světla (svetla=0: jen Google Home)
+    &svetla=http://127.0.0.1:8099           adresa pomocníka pro světla (bez ní: tlačítko otevře Google Home)
     &most=http://127.0.0.1:8097             program v počítači
   Jmeniny: balíček namedays-cs (Roman Ožana), licence MIT.
 -->
@@ -483,7 +483,7 @@ function renderApps(){
 /* ---------- světla: pomocník v Termuxu na tabletu ---------- */
 var LIGHTS = {
   url: (P.get("svetla") || "http://127.0.0.1:8099").replace(/\/+$/, ""),
-  off: P.get("svetla") === "0",
+  off: !P.get("svetla") || P.get("svetla") === "0",   // bez adresy pomocníka: Google Home
   list: [], ok: null, open: false, poll: null, idle: null, drag: false, busy: {}, msg: {}
 };
 function lightsApi(path, body){
