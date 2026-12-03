@@ -4,94 +4,92 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#06383c">
 <title>Dashboard</title>
 <!--
   Domácí dashboard pro starý tablet (Lenovo TB-X606F + FreeKiosk).
-  Bez serveru: počasí z Open-Meteo, jmeniny a státní svátky přímo ve stránce.
+  Pošta a okno Claude jdou přes program v počítači (USB kabel, adb reverse).
 
   Nastavení přes parametry v adrese:
-    ?lat=50.08&lon=14.44&misto=Praha   poloha pro počasí
-    &noc=22-6                               od kolika do kolika ztlumit (hodiny)
-    &aplikace=claude,svetla                 dlaždice (claude, svetla, home; prázdné = žádné)
+    ?noc=22-6                               od kolika do kolika ztlumit (hodiny)
+    &aplikace=svetla                        dlaždice (svetla, home; prázdné = žádné)
     &api=http://127.0.0.1:8080              adresa REST API FreeKiosku
     &svetla=http://127.0.0.1:8099           adresa pomocníka pro světla (svetla=0: jen Google Home)
+    &most=http://127.0.0.1:8097             program v počítači
   Jmeniny: balíček namedays-cs (Roman Ožana), licence MIT.
 -->
 <style>
 :root{
-  --bg:#000000; --card:#061226; --line:#14397a;
-  --text:#ffffff; --muted:#9dbbe8; --faint:#6f93c9;
-  --accent:#4da3ff; --warm:#dcebff; --rain:#4da3ff; --bad:#ff6b6b;
+  --bg:#06383c; --card:#0e6670; --line:#2b9a9f;
+  --text:#ffffff; --muted:#bfebe6; --faint:#9fd6d3;
+  --accent:#7df0e0; --warm:#e6fffb; --rain:#7df0e0; --bad:#ff6b6b;
 }
 *{box-sizing:border-box;margin:0;padding:0}
-/* 1rem = 1/80 kratší strany displeje (na tabletu 10 px) */
+/* 1rem = 1/80 kratší strany displeje, nastavuje skript (klávesnice pak stránku nezmenší) */
 html{font-size:1.25vmin;background:var(--bg);color:var(--text);
   font-family:Roboto,"Segoe UI",system-ui,-apple-system,sans-serif;
   -webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;
   user-select:none;-webkit-user-select:none;overflow:hidden}
 body{height:100vh;padding:2.4rem;display:grid;gap:2rem;color:var(--text);
-  grid-template-columns:minmax(0,1fr) 50rem;
-  grid-template-rows:minmax(0,1fr) 17.5rem 19.5rem;
-  grid-template-areas:"clock now" "hours hours" "days side"}
+  background:linear-gradient(160deg,#0a5560,var(--bg));
+  grid-template-columns:72rem minmax(0,1fr);
+  grid-template-rows:22rem minmax(0,1fr) 12.7rem;
+  grid-template-areas:"clock claude" "mail claude" "mail side"}
 .card{background:var(--card);border:1px solid var(--line);border-radius:2rem;min-width:0;min-height:0}
 .num{font-variant-numeric:tabular-nums}
 .muted{color:var(--muted)}
 svg.ic{display:block;width:100%;height:100%}
 
 /* hodiny */
-#clock{grid-area:clock;display:flex;flex-direction:column;justify-content:center;padding:0 1rem;min-width:0}
-#time{font-size:19rem;font-weight:300;line-height:.9;letter-spacing:-.4rem;margin-left:-.8rem}
-#date{font-size:4.2rem;font-weight:400;margin-top:1.6rem}
+#clock{grid-area:clock;display:flex;align-items:center;gap:3rem;padding:0 1rem;min-width:0}
+#time{font-size:15.6rem;font-weight:300;line-height:.9;letter-spacing:-.35rem;margin-left:-.6rem;flex:none}
+#cday{min-width:0}
+#date{font-size:3.1rem;font-weight:400}
 #holiday{display:none;align-self:flex-start;margin-top:1.2rem;padding:.6rem 1.6rem;border-radius:99rem;
-  background:#0a2a5e;color:var(--warm);font-size:2.6rem}
-#nameday{font-size:3.2rem;margin-top:1.4rem}
+  background:#0a4f57;color:var(--warm);font-size:2rem}
+#nameday{font-size:2.4rem;margin-top:1rem}
 #nameday b{font-weight:500;color:var(--accent)}
-#upcoming{font-size:2.3rem;margin-top:1rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#upcoming{font-size:1.8rem;margin-top:.8rem;color:var(--muted);line-height:1.35}
 
-/* počasí teď */
-#now{grid-area:now;padding:2.4rem 3rem;display:grid;column-gap:2.4rem;align-items:center;
-  grid-template-columns:15rem minmax(0,1fr);grid-template-rows:auto 1fr auto;
-  grid-template-areas:"top top" "icon main" "meta meta"}
-#now .top{grid-area:top;display:flex;justify-content:space-between;align-items:baseline;gap:2rem;
-  font-size:2rem;color:var(--muted)}
-#place{text-transform:uppercase;letter-spacing:.15rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#nowIcon{grid-area:icon;width:15rem;height:15rem}
-#nowMain{grid-area:main;min-width:0}
-#nowTemp{font-size:12rem;font-weight:300;line-height:1}
-#nowDesc{font-size:3rem;margin-top:.6rem}
-#nowFeel{font-size:2.3rem;color:var(--muted);margin-top:.4rem}
-#nowMeta{grid-area:meta;display:flex;flex-wrap:wrap;gap:.6rem 2.8rem;font-size:2.4rem;color:var(--muted)}
-#nowMeta span b{color:var(--text);font-weight:400}
+/* pošta */
+#mail{grid-area:mail;padding:1.8rem 2.2rem;display:flex;flex-direction:column}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:1.4rem;font-size:2.3rem;font-weight:500;margin-bottom:.6rem}
+.ph span{font-size:1.6rem;font-weight:400;color:var(--muted)}
+#mlist{flex:1;min-height:0;display:flex;flex-direction:column}
+.mr{flex:1;max-height:6.2rem;min-height:0;display:grid;grid-template-columns:1.5rem 16.5rem minmax(0,1fr) 7rem;align-items:center;
+  border-top:1px solid var(--line);font-size:1.9rem;color:var(--muted)}
+.mr i{width:.85rem;height:.85rem;border-radius:50%}
+.mr div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:1.1rem}
+.mr .mt{text-align:right;font-size:1.65rem;padding-right:0}
+.mr.un i{background:var(--accent)}
+.mr.un .mf,.mr.un .ms{color:var(--text);font-weight:500}
+.hint{margin:auto;text-align:center;font-size:2.1rem;line-height:1.5;color:var(--muted);padding:2rem}
 
-/* hodinová předpověď */
-#hours{grid-area:hours;display:grid;grid-template-columns:repeat(12,1fr);padding:1.2rem;align-items:center}
-.h{display:flex;flex-direction:column;align-items:center;gap:.4rem;min-width:0}
-.h .t{font-size:2.2rem;line-height:1.2;color:var(--muted)}
-.h .i{width:5.6rem;height:5.6rem}
-.h .v{font-size:3rem;line-height:1.1}
-.h .p{font-size:1.9rem;line-height:1.1;color:var(--rain);min-height:2.1rem}
-.h.now .t{color:var(--accent);font-weight:500}
-
-/* denní předpověď */
-#days{grid-area:days;display:grid;grid-template-columns:repeat(7,1fr);padding:1.4rem 1.2rem;align-items:center}
-.d{display:flex;flex-direction:column;align-items:center;gap:.6rem;min-width:0}
-.d .n{font-size:2.5rem;line-height:1.2}
-.d.today .n{color:var(--accent);font-weight:500}
-.d .i{width:6.6rem;height:6.6rem}
-.d .tt{display:flex;align-items:baseline;gap:1rem;line-height:1.1}
-.d .mx{font-size:3rem}
-.d .mn{font-size:2.4rem;color:var(--muted)}
-.d .p{font-size:1.9rem;line-height:1.1;color:var(--rain);min-height:2.1rem}
+/* Claude */
+#claude{grid-area:claude;padding:1.8rem 2.2rem;display:flex;flex-direction:column;gap:1.3rem}
+#claude .ph{margin:0}
+.mini{font:inherit;font-size:1.6rem;color:var(--text);background:#094a50;border:1px solid var(--line);border-radius:1.2rem;padding:.9rem 1.5rem;cursor:pointer}
+#clog{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:1.3rem;-webkit-overflow-scrolling:touch}
+.cm{border-radius:1.6rem;padding:1.2rem 1.7rem;font-size:2rem;line-height:1.35;max-width:90%;white-space:pre-wrap;overflow-wrap:anywhere}
+.cm.me{align-self:flex-end;background:var(--accent);color:#06383c}
+.cm.ai{align-self:flex-start;background:#094a50}
+.cm.er{align-self:flex-start;background:none;border:1px solid var(--bad);color:#ffd3d3}
+#cform{display:flex;gap:1.1rem}
+#cin{flex:1;min-width:0;font:inherit;font-size:2rem;color:var(--text);background:#094a50;border:1px solid var(--line);border-radius:1.6rem;padding:1.4rem 1.7rem;outline:none;
+  user-select:text;-webkit-user-select:text}
+#cin::placeholder{color:var(--muted)}
+#csend{font:inherit;font-size:2rem;font-weight:600;color:#06383c;background:var(--accent);border:0;border-radius:1.6rem;padding:0 2.3rem;cursor:pointer}
+#csend:disabled{opacity:.5}
+body.typing #claude{position:fixed;left:0;top:0;right:0;bottom:0;z-index:5;border-radius:0}
 
 /* dlaždice aplikací (Claude, Google Home) */
 #side{grid-area:side;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2rem;min-width:0;min-height:0}
-.app{display:flex;flex-direction:column;justify-content:center;gap:1.2rem;padding:2rem 2.6rem;cursor:pointer;
-  border:1px solid #2563c9;background:#0a1f44;overflow:hidden}
-.app:active{background:#12336b}
-.app .ai{width:7rem;height:7rem;flex:none}
-.app .an{font-size:3.6rem;font-weight:500;line-height:1.1}
-.app .as{font-size:2rem;color:var(--muted);margin-top:.3rem;line-height:1.25}
+.app{display:flex;align-items:center;gap:2rem;padding:1.4rem 2.6rem;cursor:pointer;
+  border:1px solid var(--line);background:var(--card);overflow:hidden}
+.app:active{background:#14808a}
+.app .ai{width:6rem;height:6rem;flex:none}
+.app .an{font-size:2.8rem;font-weight:500;line-height:1.1}
+.app .as{font-size:1.75rem;color:var(--muted);margin-top:.3rem;line-height:1.25}
 .app.busy .as{color:var(--accent)}
 .app.err .as{color:var(--bad)}
 
@@ -109,15 +107,15 @@ svg.ic{display:block;width:100%;height:100%}
 .lt .li{width:7.5rem;height:7.5rem;flex:none}
 .lt .ln{font-size:3.2rem;font-weight:500;line-height:1.15}
 .lt .ls{font-size:2.2rem;color:var(--muted);margin-top:.4rem}
-.lt.on{background:#0a2450;border-color:#2f7be0}
+.lt.on{background:#14808a;border-color:#7df0e0}
 .lt.on .ls{color:var(--warm)}
 .lt.dead{opacity:.5}
 .lt.busy .ls{color:var(--accent)}
 .lt input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:1.4rem;border-radius:1rem;
-  background:#14397a;margin:2rem 0 1rem;outline:none}
+  background:#2b9a9f;margin:2rem 0 1rem;outline:none}
 .lt input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:5rem;height:5rem;border-radius:50%;background:var(--warm);border:0}
 .lt .lx{flex:1;min-width:0}
-.lpal{flex:none;width:6.4rem;height:6.4rem;border-radius:50%;border:.4rem solid #2f5ea8;cursor:pointer;padding:0}
+.lpal{flex:none;width:6.4rem;height:6.4rem;border-radius:50%;border:.4rem solid #2b9a9f;cursor:pointer;padding:0}
 #lp .lf{display:flex;gap:2rem;margin-top:2.4rem}
 /* detail světla */
 #ldet{display:none;flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
@@ -126,57 +124,44 @@ svg.ic{display:block;width:100%;height:100%}
 .dh{display:flex;align-items:center;gap:2.4rem;margin-bottom:1.6rem}
 .dh .dn{flex:1;min-width:0;font-size:4rem;font-weight:500;line-height:1.15}
 .dh .dn .ls{font-size:2.3rem;font-weight:400;color:var(--muted)}
-.dsw{flex:none;width:9rem;height:9rem;border-radius:50%;border:.4rem solid #2f5ea8}
-.dtog.on{background:#0a2a5e;border-color:#2f7be0;color:var(--warm)}
+.dsw{flex:none;width:9rem;height:9rem;border-radius:50%;border:.4rem solid #2b9a9f}
+.dtog.on{background:#0a4f57;border-color:#7df0e0;color:var(--warm)}
 .dbody{display:grid;grid-template-columns:1fr 1fr;gap:0 5rem}
 .dsec{margin:2.4rem 0}
 .dsec .dl{display:flex;justify-content:space-between;font-size:2.6rem;color:var(--muted);margin-bottom:1.6rem}
 .rng{-webkit-appearance:none;appearance:none;display:block;width:100%;height:4rem;border-radius:2rem;margin:0;outline:none}
 .rng::-webkit-slider-thumb{-webkit-appearance:none;width:6.4rem;height:6.4rem;border-radius:50%;background:#fff;
   border:.6rem solid rgba(0,0,0,.45)}
-.rng.bri{background:linear-gradient(to right,#0b1e3f,#dcebff)}
+.rng.bri{background:linear-gradient(to right,#094a50,#e6fffb)}
 .rng.temp{background:linear-gradient(to right,#ffb35c,#fff4e0 50%,#cfe3ff)}
 .rng.hue{background:linear-gradient(to right,#f00,#ff0 16.7%,#0f0 33.3%,#0ff 50%,#00f 66.7%,#f0f 83.3%,#f00)}
 .sws{display:flex;flex-wrap:wrap;gap:1.8rem;margin-top:2.4rem}
 .sw{width:7.6rem;height:7.6rem;border-radius:50%;cursor:pointer;border:.4rem solid rgba(255,255,255,.12)}
 .sw.sel{border:.7rem solid #fff}
-.btn{font:inherit;font-size:2.8rem;color:var(--text);background:#0a1f44;border:1px solid #2563c9;border-radius:1.6rem;
+.btn{font:inherit;font-size:2.8rem;color:var(--text);background:#0e6670;border:1px solid #2b9a9f;border-radius:1.6rem;
   padding:1.8rem 3.2rem;cursor:pointer}
-.btn:active{background:#12336b}
+.btn:active{background:#14808a}
 .btn:disabled{opacity:.6}
 .btn.x{margin-left:auto}
 #lclose{padding:1.2rem 2.4rem}
 
-/* stav */
-#status{font-size:1.8rem;color:var(--faint);white-space:nowrap}
-#status i{display:inline-block;width:1rem;height:1rem;border-radius:50%;background:#4da3ff;margin-right:.8rem;vertical-align:.05rem}
-#status.stale i{background:var(--warm)}
-#status.off i{background:var(--bad)}
 .empty{grid-column:1/-1;text-align:center;font-size:2.6rem;color:var(--muted)}
 
 /* noc: ztlumené barvy (podsvícení řeší tablet) */
-body.night{--text:#8fa6c9;--muted:#5f7cab;--faint:#36507a;--accent:#2f6db5;--warm:#7d98c0;--rain:#2f6db5;--card:#030a17;--line:#0a1f42}
+body.night{--text:#9cc4c2;--muted:#6f9d9c;--faint:#4c7675;--accent:#4fb5a9;--warm:#8fbab7;--rain:#4fb5a9;--card:#062c30;--line:#0d4448}
+body.night{background:#03191b}
 body.night svg.ic{opacity:.55}
-body.night .app{background:#050f22;border-color:#0d2550}
+body.night .app{background:#062c30;border-color:#0d4448}
+body.night #cin,body.night .mini,body.night .cm.ai{background:#041f22}
+body.night .cm.me,body.night #csend{background:#2b7f77;color:#dff5f2}
 
-body.noclaude{grid-template-areas:"clock now" "hours hours" "days days"}
+body.noclaude{grid-template-areas:"clock claude" "mail claude" "mail claude"}
 
 /* na výšku */
 @media (orientation:portrait){
-  body{grid-template-columns:minmax(0,1fr);
-    grid-template-rows:minmax(0,1fr) auto 17.5rem 19.5rem 15rem;
-    grid-template-areas:"clock" "now" "hours" "days" "side"}
-  body.noclaude{grid-template-rows:minmax(0,1fr) auto 17.5rem 19.5rem;
-    grid-template-areas:"clock" "now" "hours" "days"}
-  #clock{padding:0 1rem}
-  #time{font-size:21rem}
-  #hours{grid-template-columns:repeat(8,1fr)}
-  #hours .h:nth-child(n+9){display:none}
-  #now{grid-template-columns:15rem auto minmax(0,1fr);grid-template-rows:auto auto;
-    grid-template-areas:"top top top" "icon main meta"}
-  #nowMeta{flex-direction:column;align-items:flex-end;justify-content:center;gap:1rem}
-  .app{flex-direction:row;align-items:center;gap:2.4rem}
-  .app .ai{width:8rem;height:8rem}
+  body,body.noclaude{grid-template-columns:minmax(0,1fr);grid-template-rows:22rem minmax(0,1.1fr) minmax(0,1fr) 12.7rem;
+    grid-template-areas:"clock" "mail" "claude" "side"}
+  body.noclaude{grid-template-rows:22rem minmax(0,1.1fr) minmax(0,1fr);grid-template-areas:"clock" "mail" "claude"}
   .dbody{grid-template-columns:1fr}
 }
 </style>
@@ -188,41 +173,32 @@ body.noclaude{grid-template-areas:"clock now" "hours hours" "days days"}
     <g id="sunb"><circle cx="32" cy="32" r="11" fill="#ffffff"/><g stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"><path d="M49 32h6M44 44l4.2 4.2M32 49v6M20 44l-4.2 4.2M15 32H9M20 20l-4.2-4.2M32 15V9M44 20l4.2-4.2"/></g></g>
     <path id="moonb" d="M38 10a22 22 0 1 0 16 32A18 18 0 0 1 38 10z" fill="#cfe4ff"/>
   </defs>
-  <symbol id="i-sun" viewBox="0 0 64 64"><use href="#sunb"/></symbol>
-  <symbol id="i-moon" viewBox="0 0 64 64"><use href="#moonb"/></symbol>
-  <symbol id="i-pcd" viewBox="0 0 64 64"><use href="#sunb" transform="translate(-4 -6) scale(.78)"/><use href="#cl" fill="#dbe9ff" transform="translate(9 9) scale(.86)"/></symbol>
-  <symbol id="i-pcn" viewBox="0 0 64 64"><use href="#moonb" transform="translate(-2 -4) scale(.66)"/><use href="#cl" fill="#cfe0fa" transform="translate(9 9) scale(.86)"/></symbol>
-  <symbol id="i-cloud" viewBox="0 0 64 64"><use href="#cl" fill="#c4dbff" transform="translate(0 -2)"/></symbol>
-  <symbol id="i-fog" viewBox="0 0 64 64"><g stroke="#9dbbe8" stroke-width="5" stroke-linecap="round"><path d="M12 24h40M8 34h48M14 44h36"/></g></symbol>
-  <symbol id="i-drizzle" viewBox="0 0 64 64"><use href="#cl" fill="#c4dbff" transform="translate(0 -8)"/><g stroke="#4da3ff" stroke-width="3.6" stroke-linecap="round"><path d="M23 49l-1.5 4M33 49l-1.5 4M43 49l-1.5 4"/></g></symbol>
-  <symbol id="i-rain" viewBox="0 0 64 64"><use href="#cl" fill="#b5d0fa" transform="translate(0 -8)"/><g stroke="#4da3ff" stroke-width="3.6" stroke-linecap="round"><path d="M23 48l-3.5 9M33 48l-3.5 9M43 48l-3.5 9"/></g></symbol>
-  <symbol id="i-heavy" viewBox="0 0 64 64"><use href="#cl" fill="#7ba6e8" transform="translate(0 -8)"/><g stroke="#4da3ff" stroke-width="3.6" stroke-linecap="round"><path d="M19 47l-4 10M28 47l-4 10M37 47l-4 10M46 47l-4 10"/></g></symbol>
-  <symbol id="i-sleet" viewBox="0 0 64 64"><use href="#cl" fill="#b5d0fa" transform="translate(0 -8)"/><g stroke="#4da3ff" stroke-width="3.6" stroke-linecap="round"><path d="M22 48l-3.5 9M42 48l-3.5 9"/></g><circle cx="31" cy="54" r="3" fill="#ffffff"/></symbol>
-  <symbol id="i-snow" viewBox="0 0 64 64"><use href="#cl" fill="#c4dbff" transform="translate(0 -8)"/><g fill="#ffffff"><circle cx="21" cy="51" r="3"/><circle cx="32" cy="56" r="3"/><circle cx="43" cy="51" r="3"/></g></symbol>
-  <symbol id="i-storm" viewBox="0 0 64 64"><use href="#cl" fill="#7ba6e8" transform="translate(0 -10)"/><path d="M34 40l-9 12h7l-3 10 11-14h-7l4-8z" fill="#ffffff"/></symbol>
-  <symbol id="i-bulb" viewBox="0 0 64 64"><path d="M32 7a17 17 0 0 0-10.2 30.6c2.2 1.7 3.2 3.8 3.2 6.4v1h14v-1c0-2.6 1-4.7 3.2-6.4A17 17 0 0 0 32 7z" fill="#dcebff"/><path d="M25.5 51h13M27 57h10" stroke="#9dbbe8" stroke-width="3.6" stroke-linecap="round"/></symbol>
-  <symbol id="i-bulb-off" viewBox="0 0 64 64"><path d="M32 7a17 17 0 0 0-10.2 30.6c2.2 1.7 3.2 3.8 3.2 6.4v1h14v-1c0-2.6 1-4.7 3.2-6.4A17 17 0 0 0 32 7z" fill="none" stroke="#6f93c9" stroke-width="3.4"/><path d="M25.5 51h13M27 57h10" stroke="#6f93c9" stroke-width="3.6" stroke-linecap="round"/></symbol>
-  <symbol id="i-plug" viewBox="0 0 64 64"><rect x="14" y="14" width="36" height="36" rx="10" fill="none" stroke="#9dbbe8" stroke-width="3.6"/><circle cx="25" cy="32" r="3.4" fill="#9dbbe8"/><circle cx="39" cy="32" r="3.4" fill="#9dbbe8"/></symbol>
-  <symbol id="i-claude" viewBox="0 0 64 64"><path d="M12 14h40a6 6 0 0 1 6 6v22a6 6 0 0 1-6 6H30l-11 9v-9h-7a6 6 0 0 1-6-6V20a6 6 0 0 1 6-6z" fill="none" stroke="#4da3ff" stroke-width="3.6" stroke-linejoin="round"/><path d="M32 22l2.4 6.6L41 31l-6.6 2.4L32 40l-2.4-6.6L23 31l6.6-2.4z" fill="#dcebff"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 64 64"><path d="M32 7a17 17 0 0 0-10.2 30.6c2.2 1.7 3.2 3.8 3.2 6.4v1h14v-1c0-2.6 1-4.7 3.2-6.4A17 17 0 0 0 32 7z" fill="#e6fffb"/><path d="M25.5 51h13M27 57h10" stroke="#bfebe6" stroke-width="3.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-bulb-off" viewBox="0 0 64 64"><path d="M32 7a17 17 0 0 0-10.2 30.6c2.2 1.7 3.2 3.8 3.2 6.4v1h14v-1c0-2.6 1-4.7 3.2-6.4A17 17 0 0 0 32 7z" fill="none" stroke="#9fd6d3" stroke-width="3.4"/><path d="M25.5 51h13M27 57h10" stroke="#9fd6d3" stroke-width="3.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 64 64"><rect x="14" y="14" width="36" height="36" rx="10" fill="none" stroke="#bfebe6" stroke-width="3.6"/><circle cx="25" cy="32" r="3.4" fill="#bfebe6"/><circle cx="39" cy="32" r="3.4" fill="#bfebe6"/></symbol>
+  <symbol id="i-claude" viewBox="0 0 64 64"><path d="M12 14h40a6 6 0 0 1 6 6v22a6 6 0 0 1-6 6H30l-11 9v-9h-7a6 6 0 0 1-6-6V20a6 6 0 0 1 6-6z" fill="none" stroke="#7df0e0" stroke-width="3.6" stroke-linejoin="round"/><path d="M32 22l2.4 6.6L41 31l-6.6 2.4L32 40l-2.4-6.6L23 31l6.6-2.4z" fill="#e6fffb"/></symbol>
 </svg>
 
 <section id="clock">
   <div id="time" class="num">--:--</div>
-  <div id="date"></div>
-  <div id="holiday"></div>
-  <div id="nameday"></div>
-  <div id="upcoming"></div>
+  <div id="cday">
+    <div id="date"></div>
+    <div id="holiday"></div>
+    <div id="nameday"></div>
+    <div id="upcoming"></div>
+  </div>
 </section>
 
-<section id="now" class="card">
-  <div class="top"><span id="place"></span><span id="status"><i></i><span id="statusText">načítám</span></span></div>
-  <div id="nowIcon"></div>
-  <div id="nowMain"><div id="nowTemp" class="num">–</div><div id="nowDesc" class="muted">Načítám počasí…</div><div id="nowFeel"></div></div>
-  <div id="nowMeta"></div>
+<section id="mail" class="card">
+  <div class="ph">Pošta <span id="mstat"></span></div>
+  <div id="mlist"><div class="hint">Načítám…</div></div>
 </section>
 
-<section id="hours" class="card"></section>
-<section id="days" class="card"></section>
+<section id="claude" class="card">
+  <div class="ph"><b>Claude</b><button class="mini" id="cnew" type="button">Nový rozhovor</button></div>
+  <div id="clog"></div>
+  <form id="cform"><input id="cin" maxlength="2000" autocomplete="off" placeholder="Napiš Claude…" aria-label="Zpráva pro Claude"><button id="csend" type="submit">Odeslat</button></form>
+</section>
 
 <section id="side"></section>
 
@@ -244,16 +220,11 @@ body.noclaude{grid-template-areas:"clock now" "hours hours" "days days"}
 
 /* ---------- nastavení ---------- */
 var P = new URLSearchParams(location.search);
-function num(v, d){ var n = parseFloat(v); return isNaN(n) ? d : n; }
 var CFG = {
-  lat: num(P.get("lat"), 50.0755),
-  lon: num(P.get("lon"), 14.4378),
-  place: P.get("misto") || (P.get("lat") ? "" : "Praha"),
   night: (P.get("noc") || "22-6").split("-").map(function(x){ return parseInt(x, 10); }),
-  apps: (P.has("aplikace") ? P.get("aplikace") : "claude,svetla").split(",").filter(Boolean),
+  apps: (P.has("aplikace") ? P.get("aplikace") : "svetla").split(",").filter(Boolean),
   api: (P.get("api") || "http://127.0.0.1:8080").replace(/\/+$/, ""),
-  weatherEvery: 15 * 60 * 1000,
-  retryEvery: 2 * 60 * 1000
+  most: (P.get("most") || "http://127.0.0.1:8097").replace(/\/+$/, "")
 };
 
 /* ---------- data: jmeniny (namedays-cs, MIT) ---------- */
@@ -265,7 +236,6 @@ function pad(n){ return (n < 10 ? "0" : "") + n; }
 function mmdd(d){ return pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
 function ymd(d){ return d.getFullYear() + "-" + mmdd(d); }
 function addDays(d, n){ var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; }
-function deg(t){ var r = Math.round(t); return (r < 0 ? "−" + (-r) : String(r === 0 ? 0 : r)) + "°"; }
 function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
 function cap(s){ return s.charAt(0).toUpperCase() + s.slice(1); }
 var fmtDate = new Intl.DateTimeFormat("cs-CZ", {weekday:"long", day:"numeric", month:"long"});
@@ -333,142 +303,113 @@ function renderDay(now){
       if (h){ next = h + " " + inDays(j); break; }
     }
   }
-  $("upcoming").textContent = parts.join(" · ") + (next ? "   |   " + next : "");
+  $("upcoming").textContent = parts.join(" · ") + (next ? " · " + next : "");
 }
 function tick(){
   var now = new Date();
   $("time").textContent = now.getHours() + ":" + pad(now.getMinutes());
   var key = ymd(now);
-  if (key !== lastDay){ lastDay = key; renderDay(now); if (weather) renderWeather(weather); }
+  if (key !== lastDay){ lastDay = key; renderDay(now); }
   var h = now.getHours(), s = CFG.night[0], e = CFG.night[1];
   var isNight = s > e ? (h >= s || h < e) : (h >= s && h < e);
   document.body.classList.toggle("night", isNight);
   setTimeout(tick, 60000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 50);
 }
 
-/* ---------- počasí (Open-Meteo, bez klíče) ---------- */
-var WMO = {
-  0:["Jasno","clear"],1:["Skoro jasno","pc"],2:["Polojasno","pc"],3:["Zataženo","cloud"],
-  45:["Mlha","fog"],48:["Mlha s námrazou","fog"],
-  51:["Slabé mrholení","drizzle"],53:["Mrholení","drizzle"],55:["Silné mrholení","drizzle"],
-  56:["Mrznoucí mrholení","sleet"],57:["Mrznoucí mrholení","sleet"],
-  61:["Slabý déšť","rain"],63:["Déšť","rain"],65:["Silný déšť","heavy"],
-  66:["Mrznoucí déšť","sleet"],67:["Mrznoucí déšť","sleet"],
-  71:["Slabé sněžení","snow"],73:["Sněžení","snow"],75:["Silné sněžení","snow"],77:["Sněhová zrna","snow"],
-  80:["Přeháňky","rain"],81:["Přeháňky","rain"],82:["Silné přeháňky","heavy"],
-  85:["Sněhové přeháňky","snow"],86:["Silné sněhové přeháňky","snow"],
-  95:["Bouřka","storm"],96:["Bouřka s kroupami","storm"],99:["Bouřka s kroupami","storm"]
-};
-function wInfo(code, isDay){
-  var w = WMO[code] || ["", "cloud"], k = w[1];
-  var icon = k === "clear" ? (isDay ? "i-sun" : "i-moon")
-           : k === "pc" ? (isDay ? "i-pcd" : "i-pcn")
-           : "i-" + k;
-  return {text: w[0], icon: icon};
-}
 function svg(id){ return '<svg class="ic"><use href="#' + id + '"/></svg>'; }
-function hm(iso){ var t = iso.split("T")[1] || ""; return t.charAt(0) === "0" ? t.slice(1) : t; }
+function el(tag, cls, text){ var e = document.createElement(tag); e.className = cls; if (text != null) e.textContent = text; return e; }
 
-var weather = null, weatherAt = 0, lastTry = 0, failing = false;
-
-function weatherUrl(){
-  return "https://api.open-meteo.com/v1/forecast?latitude=" + CFG.lat + "&longitude=" + CFG.lon +
-    "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m" +
-    "&hourly=temperature_2m,weather_code,precipitation_probability,is_day" +
-    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset" +
-    "&timezone=auto&forecast_days=7";
+/* ---------- program v počítači (přes USB) ---------- */
+function most(path, body, ms){
+  var opt = {method: body ? "POST" : "GET", headers: {"X-Dash": "1", "Content-Type": "application/json"}, cache: "no-store"};
+  if (body) opt.body = JSON.stringify(body);
+  var ctrl = new AbortController(), to = setTimeout(function(){ ctrl.abort(); }, ms || 20000);
+  opt.signal = ctrl.signal;
+  return fetch(CFG.most + path, opt).then(function(r){
+    return r.json().then(function(j){ clearTimeout(to); return j; });
+  }, function(){ clearTimeout(to); return {ok: false, chyba: "Počítač není připojený", spojeni: false}; })
+  .catch(function(){ clearTimeout(to); return {ok: false, chyba: "Počítač poslal špatnou odpověď"}; });
 }
 
-function fetchWeather(){
-  lastTry = Date.now();
-  var ctrl = ("AbortController" in window) ? new AbortController() : null;
-  var to = setTimeout(function(){ if (ctrl) ctrl.abort(); }, 20000);
-  fetch(weatherUrl(), ctrl ? {signal: ctrl.signal, cache: "no-store"} : {cache: "no-store"})
-    .then(function(r){ if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
-    .then(function(j){
-      clearTimeout(to);
-      if (!j || !j.current || !j.hourly || !j.daily) throw new Error("bad data");
-      weather = j; weatherAt = Date.now(); failing = false;
-      store("dash.weather", {at: weatherAt, lat: CFG.lat, lon: CFG.lon, data: j});
-      renderWeather(j);
-      schedule(CFG.weatherEvery);
-    })
-    .catch(function(){
-      clearTimeout(to);
-      failing = true;
-      renderStatus();
-      if (!weather){ $("nowDesc").textContent = "Počasí teď není dostupné"; }
-      schedule(CFG.retryEvery);
-    });
+/* ---------- pošta ---------- */
+function mailTime(ms){
+  if (!ms) return "";
+  var d = new Date(ms), n = new Date(), days = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+  if (days <= 0) return d.getHours() + ":" + pad(d.getMinutes());
+  if (days === 1) return "včera";
+  if (days < 7) return wd(d);
+  return d.getDate() + ". " + (d.getMonth() + 1) + ".";
 }
-var timer = null;
-function schedule(ms){ clearTimeout(timer); timer = setTimeout(fetchWeather, ms); }
-
-function renderWeather(j){
-  var c = j.current, now = new Date();
-  var wi = wInfo(c.weather_code, c.is_day);
-  $("nowIcon").innerHTML = svg(wi.icon);
-  $("nowTemp").textContent = deg(c.temperature_2m);
-  $("nowDesc").textContent = wi.text;
-  $("nowFeel").textContent = "pocitově " + deg(c.apparent_temperature);
-  var dly = j.daily;
-  var meta = '<span>vítr <b>' + Math.round(c.wind_speed_10m) + ' km/h</b></span>' +
-             '<span>vlhkost <b>' + Math.round(c.relative_humidity_2m) + ' %</b></span>';
-  if (dly.sunrise && dly.sunrise[0]) meta += '<span>slunce <b>' + hm(dly.sunrise[0]) + '</b>–<b>' + hm(dly.sunset[0]) + '</b></span>';
-  $("nowMeta").innerHTML = meta;
-
-  // hodiny: od aktuální hodiny
-  var key = ymd(now) + "T" + pad(now.getHours()) + ":00";
-  var hr = j.hourly, start = hr.time.indexOf(key);
-  if (start < 0){
-    start = 0;
-    for (var s = 0; s < hr.time.length; s++){ if (hr.time[s] <= key) start = s; }
-  }
-  var out = "";
-  for (var i = start; i < Math.min(start + 12, hr.time.length); i++){
-    var w = wInfo(hr.weather_code[i], hr.is_day[i]);
-    var pp = hr.precipitation_probability ? hr.precipitation_probability[i] : null;
-    var hh = parseInt(hr.time[i].slice(11, 13), 10);
-    out += '<div class="h' + (i === start ? ' now' : '') + '"><div class="t num">' + (i === start ? "teď" : hh) +
-           '</div><div class="i">' + svg(w.icon) + '</div><div class="v num">' + deg(hr.temperature_2m[i]) +
-           '</div><div class="p num">' + (pp != null && pp >= 20 ? pp + " %" : "") + '</div></div>';
-  }
-  $("hours").innerHTML = out || '<div class="empty">Bez hodinové předpovědi</div>';
-
-  // dny: od dneška
-  var today = ymd(now), d0 = dly.time.indexOf(today);
-  if (d0 < 0) d0 = 0;
-  out = "";
-  for (var k = d0; k < Math.min(d0 + 7, dly.time.length); k++){
-    var p = dly.time[k].split("-"), dt = new Date(+p[0], +p[1] - 1, +p[2]);
-    var dw = wInfo(dly.weather_code[k], 1);
-    var dp = dly.precipitation_probability_max ? dly.precipitation_probability_max[k] : null;
-    out += '<div class="d' + (k === d0 ? ' today' : '') + '"><div class="n">' + (k === d0 ? "Dnes" : wd(dt)) +
-           '</div><div class="i">' + svg(dw.icon) + '</div><div class="tt num"><span class="mx">' + deg(dly.temperature_2m_max[k]) +
-           '</span><span class="mn">' + deg(dly.temperature_2m_min[k]) +
-           '</span></div><div class="p num">' + (dp != null && dp >= 20 ? dp + " %" : "") + '</div></div>';
-  }
-  $("days").innerHTML = out;
-  renderStatus();
+var mailOk = false;
+function renderMail(list){
+  var box = $("mlist"); box.textContent = "";
+  if (!list.length) box.appendChild(el("div", "hint", "Žádné zprávy"));
+  list.slice(0, 10).forEach(function(z){
+    var r = el("div", "mr" + (z.neprectena ? " un" : ""));
+    r.appendChild(el("i", ""));
+    r.appendChild(el("div", "mf", z.od));
+    r.appendChild(el("div", "ms", z.predmet));
+    r.appendChild(el("div", "mt num", mailTime(z.cas)));
+    box.appendChild(r);
+  });
+}
+function refreshMail(){
+  return most("/api/posta", null, 30000).then(function(j){
+    if (j.ok){
+      mailOk = true; renderMail(j.zpravy);
+      var n = new Date(); $("mstat").textContent = n.getHours() + ":" + pad(n.getMinutes());
+    } else {
+      $("mstat").textContent = j.chyba;
+      if (!mailOk){ $("mlist").textContent = ""; $("mlist").appendChild(el("div", "hint", j.chyba)); }
+    }
+  });
 }
 
-function renderStatus(){
-  var el = $("status"), txt;
-  var age = weatherAt ? Date.now() - weatherAt : Infinity;
-  el.className = "";
-  if (!weatherAt){ txt = failing ? "počasí nedostupné" : "načítám"; if (failing) el.className = "off"; }
-  else {
-    var t = new Date(weatherAt);
-    txt = "aktualizováno " + t.getHours() + ":" + pad(t.getMinutes());
-    if (failing || age > 60 * 60 * 1000) el.className = age > 3 * 60 * 60 * 1000 ? "off" : "stale";
-    if (failing) txt += " · bez spojení";
-  }
-  $("statusText").textContent = txt;
+/* ---------- okno Claude ---------- */
+var asking = false;
+function addMsg(cls, text){
+  var h = $("clog").querySelector(".hint"); if (h) h.remove();
+  var m = el("div", "cm " + cls, text); $("clog").appendChild(m); $("clog").scrollTop = $("clog").scrollHeight; return m;
+}
+function emptyLog(text){ $("clog").textContent = ""; $("clog").appendChild(el("div", "hint", text)); }
+function ask(text){
+  if (asking || !text) return;
+  asking = true; $("csend").disabled = true;
+  addMsg("me", text);
+  var w = addMsg("ai", "Přemýšlím…");
+  most("/api/claude", {text: text}, 130000).then(function(j){
+    if (j.ok) w.textContent = j.odpoved;
+    else { w.className = "cm er"; w.textContent = j.chyba; if (!$("cin").value) $("cin").value = text; }
+    $("clog").scrollTop = $("clog").scrollHeight;
+    asking = false; $("csend").disabled = false;
+  });
+}
+function initClaude(){
+  emptyLog("Zeptej se na cokoli.");
+  most("/api/claude").then(function(j){
+    if (j.ok) j.historie.forEach(function(x){ addMsg("me", x[0]); addMsg("ai", x[1]); });
+    else if (!asking) emptyLog(j.chyba);
+  });
+  $("cform").addEventListener("submit", function(e){
+    e.preventDefault(); var v = $("cin").value.trim();
+    if (asking || !v) return;
+    $("cin").value = ""; ask(v);
+  });
+  $("cnew").addEventListener("click", function(){
+    if (asking) return;
+    most("/api/claude/nova", {}).then(function(j){ emptyLog(j.ok ? "Zeptej se na cokoli." : j.chyba); });
+  });
+  $("cin").addEventListener("focus", function(){ document.body.classList.add("typing"); });
+  $("cin").addEventListener("blur", function(){ setTimeout(function(){ if (document.activeElement !== $("cin")) document.body.classList.remove("typing"); fit(); }, 250); });
+}
+/* velikost písma podle displeje, ne podle místa nad klávesnicí */
+function fit(){
+  if (document.body.classList.contains("typing")) return;
+  document.documentElement.style.fontSize = Math.min(window.innerWidth, window.innerHeight) / 80 + "px";
 }
 
 /* ---------- dlaždice aplikací: otevření přes REST API FreeKiosku ---------- */
 var APPS = {
-  claude: {name: "Claude", sub: "Konverzace", pkg: "com.anthropic.claude", icon: "i-claude"},
   svetla: {name: "Světla", sub: "Načítám…", icon: "i-bulb", panel: true},
   home:   {name: "Google Home", sub: "Aplikace", pkg: "com.google.android.apps.chromecast.app", icon: "i-bulb"}
 };
@@ -584,7 +525,7 @@ function tempHex(t){
   return "#" + a.map(function(x, i){ var c = Math.round(x + (b[i] - x) * k).toString(16); return c.length < 2 ? "0" + c : c; }).join("");
 }
 function lightColor(l){
-  if (!l.online || !l.zapnuto) return "#10233f";
+  if (!l.online || !l.zapnuto) return "#094a50";
   if (l.rezim === "barva" && l.barva) return l.barva;
   return tempHex(l.teplota == null ? 30 : l.teplota);
 }
@@ -781,24 +722,13 @@ function initLights(){
 function start(){
   initLights();
   renderApps();
-  $("place").textContent = CFG.place || "Počasí";
-  $("now").addEventListener("click", function(){ if (Date.now() - lastTry > 30000) fetchWeather(); });
-
-  var cached = load("dash.weather");
-  if (cached && cached.data && cached.lat === CFG.lat && cached.lon === CFG.lon &&
-      Date.now() - cached.at < 12 * 60 * 60 * 1000){
-    weather = cached.data; weatherAt = cached.at;
-  }
+  fit();
+  window.addEventListener("resize", function(){ setTimeout(fit, 100); });
   tick();
-  if (weather) renderWeather(weather);
-  renderStatus();
-  if (!weather || Date.now() - weatherAt > CFG.weatherEvery) fetchWeather();
-  else schedule(CFG.weatherEvery - (Date.now() - weatherAt));
-
-  setInterval(renderStatus, 60000);
-  document.addEventListener("visibilitychange", function(){
-    if (!document.hidden && Date.now() - weatherAt > CFG.weatherEvery && Date.now() - lastTry > 30000) fetchWeather();
-  });
+  initClaude();
+  refreshMail();
+  setInterval(function(){ if (!document.hidden) refreshMail(); }, 120000);
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden) refreshMail(); });
 
   // jednou denně ve 3:30 načíst stránku znovu (WebView pak zůstane svižný)
   var n = new Date(), r = new Date(n.getFullYear(), n.getMonth(), n.getDate(), 3, 30);
